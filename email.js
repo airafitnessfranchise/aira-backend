@@ -71,13 +71,30 @@ function greetingNameFor(location) {
   return name;
 }
 
+// A signed-in account identifies the trainee or uploader. It cannot
+// establish the speaker on a recorded consult. Never fall back to an email.
+function scoreIdentity(label, value) {
+  const name = typeof value === "string"
+    ? value.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim()
+    : "";
+  const valid = name && !name.includes("@") && name.length <= 100;
+  const caption = label + " · " + (valid ? name : "Unknown");
+  return {
+    caption,
+    html: '<div style="margin-top:10px;font-size:15px;color:#172b42;font-weight:700;">' +
+      escapeHtmlMail(caption) + "</div>",
+  };
+}
+
 async function sendScorecardEmail(
   location,
   recording,
   scorecard,
   audioUrl,
   testOnly,
+  uploadedBy,
 ) {
+  const identity = scoreIdentity("Uploaded by", uploadedBy);
   const date = new Date(recording.recorded_at).toLocaleDateString("en-US", {
     weekday: "long",
     year: "numeric",
@@ -150,6 +167,7 @@ async function sendScorecardEmail(
   const text = [
     `${(location.franchise_name || "Aira Fitness").toUpperCase()}`,
     `Consultation Scorecard — ${date}`,
+    identity.caption,
     "",
     `Hi ${greetingNameFor(location)},`,
     scorecard.flagged_for_review
@@ -214,6 +232,7 @@ async function sendScorecardEmail(
       <div style="font-size:10px;font-weight:800;color:${BRAND_BLUE};letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px;">Consultation Scorecard</div>
       <div style="font-size:24px;font-weight:900;color:${BRAND_BLACK};margin:0 0 4px;line-height:1.15;letter-spacing:-.01em;">${location.franchise_name || "Aira Fitness"}</div>
       <div style="font-size:12px;color:${NEUTRAL_500};font-weight:500;">${date}</div>
+      ${identity.html}
     </div>
 
     <div style="padding:24px 28px;">
@@ -309,6 +328,7 @@ function escapeHtmlMail(t) {
 }
 
 async function sendPracticeEmail({
+  practicedBy,
   session_id,
   location,
   difficulty,
@@ -316,6 +336,7 @@ async function sendPracticeEmail({
   messages,
   scorecard,
 }) {
+  const identity = scoreIdentity("Practiced by", practicedBy);
   const sc = scorecard || {};
   const date = new Date().toLocaleDateString("en-US", {
     weekday: "long",
@@ -393,6 +414,7 @@ async function sendPracticeEmail({
       <div style="font-size:10px;font-weight:800;color:${BRAND_BLUE};letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px;">Practice Session</div>
       <div style="font-size:24px;font-weight:900;color:${BRAND_BLACK};margin:0 0 4px;line-height:1.15;letter-spacing:-.01em;">${location.franchise_name || "Aira Fitness"}</div>
       <div style="font-size:12px;color:${NEUTRAL_500};font-weight:500;">${date} &nbsp;·&nbsp; ${persona_label} Prospect (${difficulty})</div>
+      ${identity.html}
     </div>
     <div style="padding:24px 28px;">
       <div style="text-align:center;padding:22px 18px;background:${NEUTRAL_50};border-radius:8px;margin-bottom:24px;">
@@ -422,6 +444,7 @@ async function sendPracticeEmail({
   const text = [
     `${(location.franchise_name || "Aira Fitness").toUpperCase()} — PRACTICE SESSION`,
     `${persona_label} Prospect (${difficulty}) — ${date}`,
+    identity.caption,
     "",
     `Overall Score: ${sc.total_score || 0}/100  ${sc.did_close ? "(Sale Closed)" : "(No Sale)"}`,
     "",

@@ -438,6 +438,8 @@ app.post("/upload/recording", requireAiraStaffBearer, recordingUpload, async (re
     file.path,
     location_id,
     appointment_id,
+    false,
+    req.staff?.name,
   );
 });
 
@@ -539,6 +541,7 @@ async function processRecording(
   location_id,
   appointment_id,
   testOnly,
+  uploadedBy,
 ) {
   let temporaryAudioFilePath = null;
   const resolvedLocationId = resolveRecorderLocationId(location_id);
@@ -606,6 +609,7 @@ async function processRecording(
         savedScorecard,
         audioUrl,
         testOnly,
+        uploadedBy,
       );
       const threshold = parseInt(process.env.FLAG_SCORE_THRESHOLD) || 70;
       if (savedScorecard.total_score < threshold)
@@ -2675,6 +2679,9 @@ app.post("/practice/end", trainingSecurity.action("end"), async (req, res) => {
     // Fire-and-forget email — don't block the response.
     sendPracticeEmail({
       session_id,
+      // Only the authenticated owner of this session. Never trust a display
+      // name, prospect or transcript submitted in the request body.
+      practicedBy: session.owner_id === req.training.sub ? req.training.name : null,
       location,
       difficulty: session.difficulty,
       persona_label: personaLabelForRecord,
